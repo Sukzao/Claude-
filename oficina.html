@@ -90,13 +90,13 @@ h3{font-size:17px;font-weight:700;margin:0;line-height:1.25}
 .btn-danger{color:var(--bad);border-color:var(--bad-bg);background:var(--bad-bg)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .seg{display:flex;gap:4px;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--line-2);border-radius:9px;padding:3px}
-.seg button{border:0;background:transparent;padding:7px 12px;border-radius:6px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer;display:flex;gap:6px;align-items:center}
-.seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.seg button,.seg a{border:0;background:transparent;padding:7px 12px;border-radius:6px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer;display:flex;gap:6px;align-items:center;text-decoration:none}
+.seg button.on,.seg a.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .seg .c{font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .search{position:relative;flex:1 1 220px;min-width:0}
 .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink-3);width:18px;height:18px}
-.search input{padding-left:36px}
+.search input[type=search]{padding-left:38px}
 input[type=text],input[type=search],input[type=number],input[type=date],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-height:44px}
 textarea{min-height:84px;resize:vertical}
 select.inline{width:auto;min-width:0;flex:0 1 auto}
@@ -262,6 +262,21 @@ table.ts td.today{background:var(--accent-soft)}
 .picks input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 .sheet .actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
 .hint{font-size:13px;color:var(--ink-3)}
+/* phase timeline, quick add, durations */
+.tl{display:flex;height:30px;border-radius:6px;overflow:hidden;gap:2px;background:var(--surface-2)}
+.tl i{display:flex;align-items:center;padding:0 6px;font-style:normal;font-size:12px;font-weight:700;color:var(--surface);background:var(--ink-2);white-space:nowrap;overflow:hidden;min-width:6px}
+.tl i:nth-child(even){background:var(--ink)}
+.tl i.c{background:var(--accent);color:var(--accent-ink)}
+.qadd{display:flex;gap:8px;flex-wrap:wrap}
+.rows > .qadd{padding:12px 16px}
+.qadd input{flex:1 1 200px;min-width:0}
+.qadd select{flex:0 1 220px;width:auto;min-width:0}
+table.ts td.cur{background:var(--accent-soft);font-weight:700}
+table.ts td a{text-decoration:none;font-weight:700}
+.big-search input{min-height:52px;font-size:17px}
+.grp{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:20px 0 8px}
+.grp:first-child{margin-top:0}
+.grp a{text-decoration:none}
 body.ro .w{display:none!important}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.6}}}
 </style>
@@ -296,7 +311,7 @@ const NAV=[['hoje','Hoje','<rect x="3" y="3" width="7" height="7" rx="1"/><rect 
 ['obras','Obras','<path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/>'],
 ['horas','Horas','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
 ['tarefas','Tarefas','<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>'],
-['lacagem','Lacagem','<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/>'],
+['saidas','Saídas','<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>'],
 ['equipa','Equipa','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.5 3.5 5.2"/>']];
 const IC={
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -328,10 +343,24 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 const rel=(s)=>{const d=diff(today(),s);if(d===0)return 'hoje';if(d===1)return 'amanhã';if(d===-1)return 'ontem';return d>0?`em ${d} dias`:`há ${-d} dias`};
 
 /* ---------- state ---------- */
-const COLS=['obras','pessoas','horas','tarefas','lacagem'];
-const S={obras:[],pessoas:[],horas:[],tarefas:[],lacagem:[]};
+const COLS=['obras','pessoas','horas','tarefas','lacagem','saidas'];
+const S={obras:[],pessoas:[],horas:[],tarefas:[],lacagem:[],saidas:[]};
 const loaded=new Set();
-const UI={obraF:'curso',obraQ:'',tarF:'abertas',tarQ:'',lacQ:'',lacObra:'',hObra:'',hPessoa:'',hLimit:120,semana:monday(today())};
+const UI={obraF:'curso',obraQ:'',tarF:'abertas',tarQ:'',lacQ:'',lacObra:'',hObra:'',hPessoa:'',hLimit:120,semana:monday(today()),saiF:'fora',saiQ:'',drafts:{}};
+const DESTINOS=['Obra','Fornecedor','Cliente','Reparação','Emprestado','Outro'];
+
+/* phase history: [{fase,data}] — data = day the obra entered that phase */
+function hist(o){const h=Array.isArray(o.historico)&&o.historico.length?o.historico.filter(e=>e&&e.data):[];return h.length?[...h].sort((a,b)=>a.data.localeCompare(b.data)):[{fase:o.fase||'Corte',data:o.inicio||o.criada||today()}]}
+function withFase(o,fase){const h=hist(o).map(e=>({...e})),t=today();
+  if(h[h.length-1].fase===fase)return{...o,fase,historico:h};
+  if(h.length>1&&h[h.length-1].data===t)h.pop();
+  if(h[h.length-1].fase!==fase)h.push({fase,data:t});
+  return{...o,fase,historico:h}}
+function tempos(o){const h=hist(o),t=today(),d={};
+  for(let i=0;i<h.length;i++){const e=h[i];if(e.fase==='Concluída')continue;const nx=h[i+1]?h[i+1].data:t;d[e.fase]=(d[e.fase]||0)+Math.max(0,diff(e.data,nx))}
+  const fim=o.fase==='Concluída'?h[h.length-1].data:null, ini=h[0].data;
+  return{d,ini,fim,total:Math.max(0,diff(ini,fim||t)),atual:o.fase!=='Concluída'?o.fase:null}}
+const entrou=(o,f)=>{const e=hist(o).find(x=>x.fase===f);return e?e.data:''};
 let DB=null, DL=null, canWrite=true, status='loading';
 
 /* ---------- derived ---------- */
@@ -350,8 +379,8 @@ const pessoaNome=(I,id)=>I.P.get(id)?.nome||'—';
 function sumBy(list,keyFn){const m=new Map();for(const x of list){const k=keyFn(x);m.set(k,(m.get(k)||0)+(+x.horas||0))}return m}
 
 /* ---------- router ---------- */
-function route(){const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('obra-'))return{v:'obra',id:h.slice(5)};return{v:NAV.some(n=>n[0]===h)?h:'hoje'}}
-function navHTML(cls){const r=route();const cur=r.v==='obra'?'obras':r.v;return NAV.map(([k,l,p])=>`<a href="#${k}" class="${cur===k?'on':''}" ${cur===k?'aria-current="page"':''}>${ic(0,p)}<span>${l}</span></a>`).join('')}
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('obra-'))return{v:'obra',id:h.slice(5)};if(h==='lacagem')return{v:'lacagem'};return{v:NAV.some(n=>n[0]===h)?h:'hoje'}}
+function navHTML(cls){const r=route();const cur=r.v==='obra'?'obras':r.v==='lacagem'?'saidas':r.v;return NAV.map(([k,l,p])=>`<a href="#${k}" class="${cur===k?'on':''}" ${cur===k?'aria-current="page"':''}>${ic(0,p)}<span>${l}</span></a>`).join('')}
 
 function render(){
   const a=document.activeElement, aid=a&&a.id, sel=a&&a.selectionStart;
@@ -379,7 +408,7 @@ V.hoje=(I)=>{
   const t=today(), wk=monday(t);
   const abertas=obrasAbertas();
   const hSem=S.horas.filter(h=>h.data>=wk&&h.data<=addDays(wk,6)).reduce((s,h)=>s+(+h.horas||0),0);
-  const naLac=S.lacagem.filter(l=>l.estado==='Na lacagem').length;
+  const fora=S.saidas.filter(s=>s.estado==='Fora').length+S.lacagem.filter(l=>l.estado!=='Recebido').length;
   const tAb=S.tarefas.filter(x=>x.estado!=='Concluída').length;
   const att=attention(I);
   const ppl=ativas(); const hHoje=sumBy(S.horas.filter(h=>h.data===t),h=>h.pessoa);
@@ -391,9 +420,10 @@ V.hoje=(I)=>{
   <div class="stats">
     <div class="card stat"><a href="#obras"><div class="l">Obras em curso</div><div class="v num">${abertas.length}</div></a></div>
     <div class="card stat"><a href="#horas"><div class="l">Horas esta semana</div><div class="v num">${fH(hSem)}<small>h</small></div></a></div>
-    <div class="card stat"><a href="#lacagem"><div class="l">Peças na lacagem</div><div class="v num">${naLac}</div></a></div>
+    <div class="card stat"><a href="#saidas"><div class="l">Fora da oficina</div><div class="v num">${fora}</div></a></div>
     <div class="card stat"><a href="#tarefas"><div class="l">Tarefas abertas</div><div class="v num">${tAb}</div></a></div>
   </div>
+  <div class="card pad w" style="margin-top:16px"><div class="sec-h" style="margin-bottom:10px"><h2 style="font-size:18px">Não esquecer</h2><a class="linkbtn" href="#tarefas">Ver pendentes</a></div>${qaddObra('Escreva o pendente e carregue Enter…')}</div>
   <div class="two sec">
     <section><div class="sec-h"><h2>Precisa de atenção</h2>${att.length?`<span class="chip ${att.some(a=>a.s==='bad')?'bad':'warn'}">${att.length}</span>`:''}</div>
       <div class="card alist">${att.length?att.map(a=>`<a class="arow ${a.s}" href="${a.href}"><span class="bar"></span><div style="min-width:0"><div class="t">${esc(a.t)}</div><div class="d">${esc(a.d)}</div></div><span class="go">${ic('right')}</span></a>`).join(''):`<div class="empty"><b>Nada pendente</b>Prazos, horas e lacagem estão em dia.</div>`}</div>
@@ -424,6 +454,7 @@ function attention(I){
     if(l.estado==='Na lacagem'&&l.dataPrevista&&l.dataPrevista<t)out.push({s:'bad',t:`${l.material} atrasado na lacagem`,d:`${l.lacador||'Lacador'} · previsto ${fD(l.dataPrevista)} · ${on}`,href:'#lacagem',k:1});
     else if(l.estado==='Por enviar')out.push({s:'info',t:`${l.material} por enviar para lacar`,d:`${on}${l.lacador?' · '+l.lacador:''}${l.cor?' · '+l.cor:''}`,href:'#lacagem',k:5});
   }
+  for(const s of S.saidas){if(s.estado==='Fora'&&s.volta!==false&&s.dataRegresso&&s.dataRegresso<t)out.push({s:'warn',t:`${s.oque} ainda não voltou à oficina`,d:`${destinoTxt(s,I)}${s.pessoa?' · levou '+pessoaNome(I,s.pessoa):''} · devia voltar ${fD(s.dataRegresso)}`,href:'#saidas',k:4})}
   for(const x of S.tarefas){if(x.estado!=='Concluída'&&x.prazo&&x.prazo<t)out.push({s:'warn',t:`Tarefa atrasada: ${x.titulo}`,d:`Prazo ${fD(x.prazo)} · ${obraNome(I,x.obra)}`,href:'#tarefas',k:4})}
   const rank={bad:0,warn:1,info:2};
   return out.sort((a,b)=>rank[a.s]-rank[b.s]||a.k-b.k);
@@ -450,7 +481,7 @@ function obraCard(o,I){
 
 V.obras=(I)=>{
   const q=norm(UI.obraQ);
-  const F={curso:o=>o.fase!=='Concluída',atrasadas:atrasada,concluidas:o=>o.fase==='Concluída',todas:()=>true};
+  const F={curso:o=>o.fase!=='Concluída',atrasadas:atrasada,concluidas:o=>o.fase==='Concluída',todas:()=>true,tempos:()=>true};
   const fase=UI.obraFase;
   let list=S.obras.filter(F[UI.obraF]||F.curso);
   if(fase)list=list.filter(o=>o.fase===fase);
@@ -460,11 +491,11 @@ V.obras=(I)=>{
   return `<div class="head"><div><div class="eyebrow">${S.obras.length} obras no total</div><h1>Obras</h1></div>
     <button class="btn btn-dark w" data-act="new-obra">${ic('plus')}Nova obra</button></div>
   <div class="tools">
-    <div class="seg" role="tablist">${[['curso','Em curso'],['atrasadas','Atrasadas'],['concluidas','Concluídas'],['todas','Todas']].map(([k,l])=>`<button class="${UI.obraF===k?'on':''}" data-act="set" data-k="obraF" data-v="${k}">${l}<span class="c">${n(k)}</span></button>`).join('')}</div>
+    <div class="seg" role="tablist">${[['curso','Em curso'],['atrasadas','Atrasadas'],['concluidas','Concluídas'],['todas','Todas'],['tempos','Tempos por fase']].map(([k,l])=>`<button class="${UI.obraF===k?'on':''}" data-act="set" data-k="obraF" data-v="${k}">${l}${k==='tempos'?'':`<span class="c">${n(k)}</span>`}</button>`).join('')}</div>
     <label class="search"><span hidden>Pesquisar obras</span>${ic('search')}<input id="q-obras" type="search" placeholder="Obra, cliente ou nº" value="${esc(UI.obraQ)}" data-k="obraQ"></label>
   </div>
   ${fase?`<div class="tools"><span class="chip acc">Fase: ${esc(fase)}</span><button class="linkbtn" data-act="set" data-k="obraFase" data-v="">Limpar</button></div>`:''}
-  ${list.length?`<div class="grid">${list.map(o=>obraCard(o,I)).join('')}</div>`:`<div class="card empty"><b>${S.obras.length?'Nenhuma obra neste filtro':'Ainda não há obras'}</b>${S.obras.length?'Experimente outro filtro ou pesquisa.':'Crie a primeira com o botão Nova obra.'}</div>`}`;
+  ${UI.obraF==='tempos'?temposTable(I,list):list.length?`<div class="grid">${list.map(o=>obraCard(o,I)).join('')}</div>`:`<div class="card empty"><b>${S.obras.length?'Nenhuma obra neste filtro':'Ainda não há obras'}</b>${S.obras.length?'Experimente outro filtro ou pesquisa.':'Crie a primeira com o botão Nova obra.'}</div>`}`;
 };
 
 V.obra=(I,r)=>{
@@ -480,16 +511,22 @@ V.obra=(I,r)=>{
   const lac=S.lacagem.filter(l=>l.obra===o.id);
   const ult=[...hs].sort((a,b)=>b.data.localeCompare(a.data)).slice(0,8);
   const mc=p?(tot>p?'bad':tot>=p*.85?'warn':'ok'):'';
+  const T=tempos(o), hF=sumBy(hs,h=>h.fase), sai=S.saidas.filter(s=>s.obra===o.id&&s.estado==='Fora');
+  const FS=FASES.slice(0,6).filter(f=>T.d[f]!=null||hF.get(f));
   return `<a href="#obras" class="btn btn-ghost" style="margin-left:-8px">${ic('left')}Obras</a>
   <div class="head" style="margin-top:8px"><div><div class="eyebrow mono">${esc(o.codigo||'Sem nº')}${o.local?' · '+esc(o.local):''}</div><h1>${esc(o.nome)}</h1>${o.cliente?`<p class="sub">${esc(o.cliente)}</p>`:''}</div>
     <div class="btns w"><button class="btn" data-act="edit-obra" data-id="${esc(o.id)}">Editar</button><button class="btn btn-accent" data-act="new-horas" data-obra="${esc(o.id)}">${ic('clock')}Registar horas</button></div></div>
   <div class="card pad"><div class="sec-h"><h2 style="font-size:18px">Fase</h2><span class="hint w">Toque numa fase para avançar</span></div>
     <div class="stepper">${FASES.map((f,i)=>`<button ${canWrite?'':'disabled'} data-act="set-fase" data-id="${esc(o.id)}" data-fase="${esc(f)}" class="${i<fi?'f':i===fi?'c':''}" aria-pressed="${i===fi}"><span class="k">${pad(i+1)}</span><span class="x">${esc(f)}</span></button>`).join('')}</div></div>
+  <div class="card pad" style="margin-top:12px"><div class="sec-h"><h2 style="font-size:18px">Tempo em cada fase</h2><button class="linkbtn w" data-act="edit-hist" data-id="${esc(o.id)}">Corrigir datas</button></div>
+    ${tlBar(T)}
+    <div class="tablewrap" style="margin-top:12px"><table class="ts" style="min-width:0"><thead><tr><th>Fase</th><th>Entrou</th><th>Dias</th><th>Horas</th></tr></thead><tbody>${FS.map(f=>`<tr><td>${esc(f)}${T.atual===f?' <span class="chip acc">agora</span>':''}</td><td>${fD(entrou(o,f))}</td><td class="${T.d[f]!=null?'':'z'}">${T.d[f]!=null?T.d[f]+' d':'·'}</td><td class="${hF.get(f)?'':'z'}">${hF.get(f)?fH(hF.get(f))+' h':'·'}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>${T.fim?'Demorou':'Até hoje'}</td><td>${fD(T.ini)}</td><td>${T.total} d</td><td>${fH(tot)} h</td></tr></tfoot></table></div></div>
   <div class="stats sec" style="margin-top:12px">
     <div class="card stat"><div class="l">Horas registadas</div><div class="v num">${fH(tot)}<small>h</small></div></div>
     <div class="card stat"><div class="l">Horas previstas</div><div class="v num">${p?fH(p):'—'}${p?'<small>h</small>':''}</div>${p?`<div class="meter ${mc}" style="margin-top:10px"><i style="width:${Math.min(100,tot/p*100)}%"></i></div>`:''}</div>
     <div class="card stat"><div class="l">Prazo de entrega</div><div class="v num" style="font-size:28px">${o.prazo?fD(o.prazo):'—'}</div>${o.prazo&&o.fase!=='Concluída'?`<div class="chip ${atrasada(o)?'bad':diff(today(),o.prazo)<=7?'warn':''}" style="margin-top:8px">${rel(o.prazo)}</div>`:''}</div>
-    <div class="card stat"><div class="l">Pessoas na obra</div><div class="v num">${byP.length}</div></div>
+    <div class="card stat"><div class="l">${T.fim?'Demorou':'Dias desde o início'}</div><div class="v num">${T.total}<small>d</small></div></div>
   </div>
   ${o.notas?`<div class="card pad sec" style="margin-top:12px;white-space:pre-wrap">${esc(o.notas)}</div>`:''}
   <div class="two sec">
@@ -497,7 +534,9 @@ V.obra=(I,r)=>{
       <div class="sec-h" style="margin-top:24px"><h2>Horas por pessoa</h2></div><div class="card pad">${bars(byP.map(([k,v])=>[pessoaNome(I,k),v]))}</div></section>
     <section>
       <div class="sec-h"><h2>Tarefas</h2><button class="btn btn-sm w" data-act="new-tarefa" data-obra="${esc(o.id)}">${ic('plus')}Tarefa</button></div>
-      <div class="card rows">${tar.length?tar.map(x=>tarRow(x,I,true)).join(''):`<div class="empty">Sem tarefas para esta obra.</div>`}</div>
+      <div class="card rows">${qadd(o.id,'Anotar pendente nesta obra…')}${tar.length?tar.map(x=>tarRow(x,I,true)).join(''):`<div class="empty">Sem pendentes. Escreva acima e carregue Enter.</div>`}</div>
+      <div class="sec-h" style="margin-top:24px"><h2>Fora da oficina</h2><button class="btn btn-sm w" data-act="new-saida" data-obra="${esc(o.id)}">${ic('plus')}Saída</button></div>
+      <div class="card rows">${sai.length?sai.map(s=>saiRow(s,I)).join(''):`<div class="empty">Nada desta obra está fora da oficina.</div>`}</div>
       <div class="sec-h" style="margin-top:24px"><h2>Lacagem</h2><button class="btn btn-sm w" data-act="new-lac" data-obra="${esc(o.id)}">${ic('plus')}Envio</button></div>
       <div class="card rows">${lac.length?lac.map(l=>`<div class="row"><div class="main"><div class="t" style="font-weight:700">${esc(l.material)}${l.quantidade?` <span class="muted">· ${esc(l.quantidade)}</span>`:''}</div><div class="meta">${lacChip(l)}${l.cor?`<span class="chip">${ralHex(l.cor)?`<span class="swatch" style="background:${ralHex(l.cor)}"></span>`:''}${esc(l.cor)}</span>`:''}${l.lacador?`<span>${esc(l.lacador)}</span>`:''}</div></div><button class="linkbtn w" data-act="edit-lac" data-id="${esc(l.id)}">Editar</button></div>`).join(''):`<div class="empty">Nada enviado para lacar.</div>`}</div>
       <div class="sec-h" style="margin-top:24px"><h2>Últimos registos</h2><a class="linkbtn" href="#horas" data-act="hfilter" data-obra="${esc(o.id)}">Ver todos</a></div>
@@ -560,11 +599,14 @@ V.tarefas=(I)=>{
   let list=S.tarefas.filter(F[UI.tarF]||F.abertas);
   if(q)list=list.filter(x=>norm([x.titulo,x.notas,obraNome(I,x.obra)].join(' ')).includes(q));
   list.sort(tarSort);
-  return `<div class="head"><div><div class="eyebrow">Trabalhos com ou sem obra</div><h1>Tarefas</h1></div>
+  const groups=new Map();for(const x of list){const k=x.obra&&I.O.has(x.obra)?x.obra:'';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
+  const keys=[...groups.keys()].sort((a,b)=>!a?1:!b?-1:byCode(I.O.get(a),I.O.get(b)));
+  return `<div class="head"><div><div class="eyebrow">Pendentes por obra</div><h1>Tarefas</h1></div>
     <button class="btn btn-dark w" data-act="new-tarefa">${ic('plus')}Nova tarefa</button></div>
   <div class="tools"><div class="seg">${[['abertas','Abertas'],['pendentes','Pendentes'],['execucao','Em execução'],['concluidas','Concluídas']].map(([k,l])=>`<button class="${UI.tarF===k?'on':''}" data-act="set" data-k="tarF" data-v="${k}">${l}<span class="c">${S.tarefas.filter(F[k]).length}</span></button>`).join('')}</div>
   <label class="search">${ic('search')}<input id="q-tar" type="search" placeholder="Pesquisar tarefas" value="${esc(UI.tarQ)}" data-k="tarQ" aria-label="Pesquisar tarefas"></label></div>
-  <div class="card rows">${list.length?list.map(x=>tarRow(x,I)).join(''):`<div class="empty"><b>${S.tarefas.length?'Nada neste filtro':'Sem tarefas'}</b>${S.tarefas.length?'':'Crie tarefas para encomendas, reparações ou trabalhos da oficina.'}</div>`}</div>`;
+  <div class="card pad w" style="margin-bottom:20px">${qaddObra('Novo pendente: escreva e carregue Enter…')}</div>
+  ${list.length?keys.map(k=>`<div class="grp"><h3>${k?`<a href="#obra-${esc(k)}">${esc(I.O.get(k).nome)}</a>`:'Oficina (sem obra)'}</h3><span class="muted num">${groups.get(k).length}</span></div><div class="card rows">${groups.get(k).map(x=>tarRow(x,I,true)).join('')}</div>`).join(''):`<div class="card empty"><b>${S.tarefas.length?'Nada neste filtro':'Sem pendentes'}</b>${S.tarefas.length?'':'Anote aqui as pequenas coisas de cada obra para não se esquecer.'}</div>`}`;
 };
 
 function lacChip(l){
@@ -586,6 +628,7 @@ V.lacagem=(I)=>{
     </div>`}).join(''):`<div class="card empty" style="padding:18px">Nada aqui.</div>`}${items.length>shown.length?`<p class="hint">A mostrar os 12 mais recentes.</p>`:''}</div></section>`};
   return `<div class="head"><div><div class="eyebrow">Envios para pintura e lacagem</div><h1>Lacagem</h1></div>
     <button class="btn btn-dark w" data-act="new-lac">${ic('plus')}Novo envio</button></div>
+  <div class="tools">${saiTabs('lacagem')}</div>
   <div class="tools"><label class="search">${ic('search')}<input id="q-lac" type="search" placeholder="Material, cor RAL, lacador ou obra" value="${esc(UI.lacQ)}" data-k="lacQ" aria-label="Pesquisar lacagem"></label>
     <select id="f-lacobra" class="inline" data-k="lacObra" aria-label="Filtrar por obra"><option value="">Todas as obras</option>${[...S.obras].sort(byCode).map(o=>`<option value="${esc(o.id)}" ${UI.lacObra===o.id?'selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>
   <div class="lacgrid">${col('Por enviar',1,'Marcar como enviado')}${col('Na lacagem',1,'Marcar como recebido')}${col('Recebido',0)}</div>`;
@@ -605,6 +648,52 @@ V.equipa=(I)=>{
   ${ina.length?`<div class="sec"><div class="sec-h"><h2>Inativos</h2></div><div class="card rows">${ina.map(row).join('')}</div></div>`:''}`;
 };
 
+/* ---------- tempos, saídas, quick add ---------- */
+function tlBar(T){const FS=FASES.slice(0,6).filter(f=>T.d[f]!=null);const w=f=>Math.max(T.d[f],0.5);
+  return FS.length?`<div class="tl">${FS.map(f=>`<i class="${T.atual===f?'c':''}" style="flex:${w(f)} 1 0" title="${esc(f)}: ${T.d[f]} dias">${esc(f)} · ${T.d[f]}d</i>`).join('')}</div>`:''}
+function temposTable(I,list){
+  if(!list.length)return `<div class="card empty"><b>Sem obras</b></div>`;
+  const FS=FASES.slice(0,6), rows=list.map(o=>({o,T:tempos(o),h:I.hO.get(o.id)||0}));
+  const done=rows.filter(r=>r.o.fase==='Concluída');
+  const avg=f=>{const v=done.map(r=>r.T.d[f]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null};
+  return `<p class="hint" style="margin:0 0 10px">Dias que cada obra passou em cada fase. Destacada, a fase em que a obra está agora.</p>
+  <div class="card tablewrap"><table class="ts"><thead><tr><th>Obra</th><th>Início</th>${FS.map(f=>`<th>${esc(f)}</th>`).join('')}<th>Total</th><th>Horas</th></tr></thead>
+  <tbody>${rows.map(({o,T,h})=>`<tr><td><a href="#obra-${esc(o.id)}">${esc(o.nome)}</a>${o.codigo?`<div class="mono muted">${esc(o.codigo)}</div>`:''}</td><td>${fD(T.ini)}</td>${FS.map(f=>T.d[f]!=null?`<td class="${T.atual===f?'cur':''}">${T.d[f]} d</td>`:'<td class="z">·</td>').join('')}<td class="tot">${T.total} d${T.fim?'':'*'}</td><td>${fH(h)} h</td></tr>`).join('')}</tbody>
+  ${done.length?`<tfoot><tr><td>Média das concluídas (${done.length})</td><td></td>${FS.map(f=>{const a=avg(f);return `<td>${a==null?'·':a+' d'}</td>`}).join('')}<td class="tot">${Math.round(done.reduce((a,r)=>a+r.T.total,0)/done.length)} d</td><td>${fH(done.reduce((a,r)=>a+r.h,0)/done.length)} h</td></tr></tfoot>`:''}</table></div>
+  <p class="hint">* Obra ainda em curso: conta até hoje. As médias aparecem quando houver obras concluídas.</p>`;
+}
+function destinoTxt(s,I){if(s.destino==='Obra')return 'Obra '+(s.obra?obraNome(I,s.obra):'')+(s.onde?(s.obra?' · ':'')+s.onde:'');return (s.destino||'Outro')+(s.onde?': '+s.onde:'')}
+function saiRow(s,I){
+  const fora=s.estado==='Fora', volta=s.volta!==false, late=fora&&volta&&s.dataRegresso&&s.dataRegresso<today();
+  return `<div class="row"><div class="main"><div style="font-weight:700">${esc(s.oque)}${s.qtd?` <span class="muted" style="font-weight:500">· ${esc(s.qtd)}</span>`:''}</div>
+  <div class="meta">${fora?'':`<span class="chip ${s.estado==='Voltou'?'ok':''}">${s.estado==='Voltou'?'Voltou':'Ficou'} ${fD(s.dataFim)}</span>`}<span>${esc(destinoTxt(s,I))}</span>${s.pessoa?`<span>Levou: <b style="color:var(--ink)">${esc(pessoaNome(I,s.pessoa))}</b></span>`:''}<span>Saiu ${fD(s.dataSaida)}${fora?` (${rel(s.dataSaida)})`:''}</span>${fora&&volta?(s.dataRegresso?`<span class="chip ${late?'bad':''}">${late?'Atrasado · ':''}volta ${fD(s.dataRegresso)}</span>`:'<span class="chip">Tem de voltar</span>'):''}${fora&&!volta?'<span class="chip">Não volta</span>':''}</div>
+  ${s.notas?`<div class="notes">${esc(s.notas)}</div>`:''}
+  ${fora?`<div class="btns w" style="margin-top:10px">${volta?`<button class="btn btn-sm btn-dark" data-act="sai-volta" data-id="${esc(s.id)}">Voltou à oficina</button>`:''}<button class="btn btn-sm" data-act="sai-ficou" data-id="${esc(s.id)}">${volta?'Ficou lá':'Entregue'}</button></div>`:''}
+  </div><button class="linkbtn w" data-act="edit-saida" data-id="${esc(s.id)}">Editar</button></div>`;
+}
+function saiTabs(cur){const nf=S.saidas.filter(s=>s.estado==='Fora').length,nl=S.lacagem.filter(l=>l.estado!=='Recebido').length;
+  return `<div class="seg"><a href="#saidas" data-act="set" data-k="saiF" data-v="fora" class="${cur==='fora'?'on':''}">Fora agora<span class="c">${nf}</span></a><a href="#saidas" data-act="set" data-k="saiF" data-v="hist" class="${cur==='hist'?'on':''}">Já voltou / entregue</a><a href="#lacagem" class="${cur==='lacagem'?'on':''}">Lacagem<span class="c">${nl}</span></a></div>`}
+V.saidas=(I)=>{
+  const q=norm(UI.saiQ);
+  const match=s=>!q||norm([s.oque,s.qtd,s.onde,s.destino,obraNome(I,s.obra),pessoaNome(I,s.pessoa),s.notas].join(' ')).includes(q);
+  const fora=S.saidas.filter(s=>s.estado==='Fora'&&match(s)).sort((a,b)=>String(a.dataSaida).localeCompare(String(b.dataSaida)));
+  const lac=S.lacagem.filter(l=>l.estado!=='Recebido'&&(!q||norm([l.material,l.cor,l.lacador,obraNome(I,l.obra),'lacagem'].join(' ')).includes(q)));
+  const done=S.saidas.filter(s=>s.estado!=='Fora'&&match(s)).sort((a,b)=>String(b.dataFim||b.dataSaida).localeCompare(String(a.dataFim||a.dataSaida)));
+  const g=new Map();for(const s of fora){const k=destinoTxt(s,I);if(!g.has(k))g.set(k,[]);g.get(k).push(s)}
+  let body;
+  if(UI.saiF==='hist')body=`<div class="card rows">${done.length?done.slice(0,150).map(s=>saiRow(s,I)).join(''):`<div class="empty">Ainda não há saídas fechadas.</div>`}</div>`;
+  else body=(fora.length||lac.length)?[...g].map(([k,l])=>`<div class="grp"><h3>${esc(k)}</h3><span class="muted num">${l.length}</span></div><div class="card rows">${l.map(s=>saiRow(s,I)).join('')}</div>`).join('')
+    +(lac.length?`<div class="grp"><h3><a href="#lacagem">Lacagem</a></h3><span class="muted num">${lac.length}</span></div><div class="card rows">${lac.map(l=>`<div class="row"><div class="main"><div style="font-weight:700">${esc(l.material)}${l.quantidade?` <span class="muted" style="font-weight:500">· ${esc(l.quantidade)}</span>`:''}</div><div class="meta">${lacChip(l)}<span>${esc(obraNome(I,l.obra))}</span>${l.lacador?`<span>Lacador: ${esc(l.lacador)}</span>`:''}</div></div><a class="linkbtn" href="#lacagem">Ver</a></div>`).join('')}</div>`:'')
+    :`<div class="card empty"><b>${q?'Nada encontrado fora da oficina':'Está tudo na oficina'}</b>${q?'Veja também em "Já voltou / entregue".':'Sempre que sair material, ferramenta ou peças, registe aqui: o quê, para onde e quem levou.'}</div>`;
+  return `<div class="head"><div><div class="eyebrow">O que saiu e onde está</div><h1>Saídas</h1></div>
+    <button class="btn btn-dark w" data-act="new-saida">${ic('plus')}Registar saída</button></div>
+  <div class="tools">${saiTabs(UI.saiF==='hist'?'hist':'fora')}</div>
+  <div class="tools"><label class="search big-search">${ic('search')}<input id="q-sai" type="search" placeholder="Onde está…? Material, ferramenta, obra ou pessoa" value="${esc(UI.saiQ)}" data-k="saiQ" aria-label="Procurar"></label></div>
+  ${body}`;
+};
+function qaddObra(ph){const k='qa-geral';return `<form class="qadd" data-quick="1"><select id="qa-obra" data-draft="qa-obra" aria-label="Obra">${obraOpts(UI.drafts['qa-obra']||'','Sem obra (oficina)')}</select><input type="text" id="${k}" data-draft="${k}" value="${esc(UI.drafts[k]||'')}" placeholder="${esc(ph)}" aria-label="Novo pendente" autocomplete="off"><button class="btn btn-dark" type="submit">${ic('plus')}Anotar</button></form>`}
+function qadd(obra,ph){const k='qa-'+obra;return `<form class="qadd w" data-quick="1" data-obra="${esc(obra)}"><input type="text" id="${esc(k)}" data-draft="${esc(k)}" value="${esc(UI.drafts[k]||'')}" placeholder="${esc(ph)}" aria-label="Novo pendente" autocomplete="off"><button class="btn btn-dark" type="submit">${ic('plus')}Anotar</button></form>`}
+
 /* ---------- forms ---------- */
 const sheetEl=document.getElementById('sheet');
 function openSheet(title,body,onSubmit,onDelete){
@@ -620,27 +709,32 @@ const fld=(label,html,hint)=>`<label class="field"><span>${label}</span>${html}$
 const opts=(arr,cur,emptyLbl)=>(emptyLbl!=null?`<option value="">${esc(emptyLbl)}</option>`:'')+arr.map(x=>{const [v,l]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`}).join('');
 const obraOpts=(cur,emptyLbl='Oficina (geral)')=>opts([...S.obras].filter(o=>o.fase!=='Concluída'||o.id===cur).sort(byCode).map(o=>[o.id,(o.codigo?o.codigo+' · ':'')+o.nome]),cur,emptyLbl);
 const pessoaOpts=(cur,emptyLbl)=>opts(ativas().concat(S.pessoas.filter(p=>p.ativo===false&&p.id===cur)).map(p=>[p.id,p.nome]),cur,emptyLbl);
+const radios2=(name,arr,cur)=>`<div class="picks">${arr.map(([v,l])=>`<label><input type="radio" name="${name}" value="${esc(v)}" ${v===cur?'checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
 const radios=(name,arr,cur)=>`<div class="picks">${arr.map(v=>`<label><input type="radio" name="${name}" value="${esc(v)}" ${v===cur?'checked':''}><span>${esc(v)}</span></label>`).join('')}</div>`;
 const val=(fd,k)=>String(fd.get(k)??'').trim();
 
 function formObra(o){
   const e=!!o;o=o||{fase:'Corte',codigo:nextCode()};
   openSheet(e?'Editar obra':'Nova obra',`
-    <div class="frow">${fld('Nº da obra',`<input type="text" name="codigo" id="f-codigo" value="${esc(o.codigo)}" placeholder="2026.030">`)}${fld('Prazo de entrega',`<input type="date" name="prazo" id="f-prazo" value="${esc(o.prazo||'')}">`)}</div>
+    <div class="frow">${fld('Nº da obra',`<input type="text" name="codigo" id="f-codigo" value="${esc(o.codigo)}" placeholder="2026.030">`)}${fld('Data de início',`<input type="date" name="inicio" id="f-inicio" value="${esc(e?hist(o)[0].data:today())}">`)}</div>
+    <div class="frow">${fld('Prazo de entrega',`<input type="date" name="prazo" id="f-prazo" value="${esc(o.prazo||'')}">`)}${fld('Horas previstas',`<input type="number" name="horasPrevistas" id="f-hp" min="0" step="1" inputmode="numeric" value="${esc(o.horasPrevistas||'')}" placeholder="Ex.: 160">`)}</div>
     ${fld('Nome da obra',`<input type="text" name="nome" id="f-nome" required value="${esc(o.nome||'')}" placeholder="Ex.: Guardas varanda Loulé" autofocus>`)}
     <div class="frow">${fld('Cliente',`<input type="text" name="cliente" id="f-cliente" value="${esc(o.cliente||'')}">`)}${fld('Local',`<input type="text" name="local" id="f-local" value="${esc(o.local||'')}">`)}</div>
     ${fld('Fase atual',radios('fase',FASES,o.fase))}
-    ${fld('Horas previstas',`<input type="number" name="horasPrevistas" id="f-hp" min="0" step="1" inputmode="numeric" value="${esc(o.horasPrevistas||'')}" placeholder="Ex.: 160">`,'Usado para avisar quando a obra se aproxima ou passa o orçamento de horas.')}
     ${fld('Notas',`<textarea name="notas" id="f-notas" placeholder="Materiais, medidas, contactos…">${esc(o.notas||'')}</textarea>`)}`,
   async fd=>{const nome=val(fd,'nome');if(!nome){toast('Indique o nome da obra.');return false}
-    const doc={id:o.id||uid(),codigo:val(fd,'codigo'),nome,cliente:val(fd,'cliente'),local:val(fd,'local'),prazo:val(fd,'prazo'),fase:val(fd,'fase')||'Corte',horasPrevistas:+val(fd,'horasPrevistas')||0,notas:val(fd,'notas'),criada:o.criada||today()};
+    let doc={...o,id:o.id||uid(),codigo:val(fd,'codigo'),nome,cliente:val(fd,'cliente'),local:val(fd,'local'),prazo:val(fd,'prazo'),horasPrevistas:+val(fd,'horasPrevistas')||0,notas:val(fd,'notas'),criada:o.criada||today()};
+    const ini=val(fd,'inicio')||today(), fase=val(fd,'fase')||'Corte';
+    if(!e){doc.fase=fase;doc.inicio=ini;doc.historico=[{fase,data:ini}]}
+    else{const h=hist(o).map(x=>({...x}));if(!h[1]||ini<=h[1].data)h[0].data=ini;doc.inicio=h[0].data;doc.historico=h;doc=withFase(doc,fase)}
     const ok=await put('obras',doc);if(ok){toast(e?'Obra guardada':'Obra criada');if(!e)location.hash='obra-'+doc.id}return ok},
   e?async()=>{const n=S.horas.filter(h=>h.obra===o.id).length;const ok=await del('obras',o.id);if(ok){toast(n?`Obra apagada. ${n} registos de horas mantidos.`:'Obra apagada');location.hash='obras'}return ok}:null);
 }
 function nextCode(){const y=new Date().getFullYear();let m=0;for(const o of S.obras){const r=String(o.codigo||'').match(new RegExp('^'+y+'\\.(\\d+)$'));if(r)m=Math.max(m,+r[1])}return `${y}.${String(m+1).padStart(3,'0')}`}
 
 function formHoras(h,pre={}){
-  const e=!!h;h=h||{data:today(),obra:pre.obra??lastHoras('obra')??'',fase:lastHoras('fase')||'Preparação',horas:9};
+  const e=!!h;
+  if(!h){const ob=pre.obra??lastHoras('obra')??'';const of=S.obras.find(x=>x.id===ob);h={data:today(),obra:ob,fase:(of&&FASES_H.includes(of.fase)?of.fase:null)||lastHoras('fase')||'Preparação',horas:9}}
   const sel=new Set(pre.pessoas||[]);
   const ppl=ativas();
   openSheet(e?'Editar registo':'Registar horas',`
@@ -664,6 +758,40 @@ function formHoras(h,pre={}){
     if(n)toast(`${n} ${n===1?'registo':'registos'} · ${fH(horas*n)} h`);
     return n===ps.length},
   e?async()=>{const ok=await del('horas',h.id);if(ok)toast('Registo apagado');return ok}:null);
+  const so=document.getElementById('f-obra');
+  so&&so.addEventListener('change',()=>{const ob=S.obras.find(o=>o.id===so.value);if(ob&&FASES_H.includes(ob.fase)){const r=[...document.querySelectorAll('#frm input[name=fase]')].find(x=>x.value===ob.fase);if(r)r.checked=true}});
+}
+
+function formSaida(s,pre={}){
+  const e=!!s;s=s||{destino:'Obra',obra:pre.obra||'',dataSaida:today(),volta:true,estado:'Fora'};
+  const ondes=[...new Set(S.saidas.map(x=>x.onde).filter(Boolean))];
+  openSheet(e?'Editar saída':'Registar saída',`
+    ${fld('O que saiu',`<input type="text" name="oque" id="f-oque" value="${esc(s.oque||'')}" placeholder="Ex.: Rebarbadora, 6 tubos 40x40, portão" autofocus>`)}
+    ${fld('Quantidade',`<input type="text" name="qtd" id="f-sqtd" value="${esc(s.qtd||'')}" placeholder="Opcional">`)}
+    ${fld('Para onde',radios('destino',DESTINOS,s.destino||'Obra'))}
+    <div class="frow">${fld('Obra',`<select name="obra" id="f-sobra">${obraOpts(s.obra,'Nenhuma')}</select>`)}${fld('Onde / a quem',`<input type="text" name="onde" id="f-onde" list="dl-onde" value="${esc(s.onde||'')}" placeholder="Fornecedor, morada…"><datalist id="dl-onde">${ondes.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`)}</div>
+    <div class="frow">${fld('Quem levou',`<select name="pessoa" id="f-spessoa">${pessoaOpts(s.pessoa,'Não indicado')}</select>`)}${fld('Data de saída',`<input type="date" name="dataSaida" id="f-sds" value="${esc(s.dataSaida||today())}">`)}</div>
+    <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="volta" id="f-volta" ${s.volta!==false?'checked':''} style="width:20px;height:20px"> Tem de voltar à oficina</label>
+    ${fld('Regresso previsto',`<input type="date" name="dataRegresso" id="f-sdr" value="${esc(s.dataRegresso||'')}">`,'Se passar esta data, aparece em "Precisa de atenção".')}
+    ${e?fld('Estado',radios2('estado',[['Fora','Fora da oficina'],['Voltou','Voltou à oficina'],['Ficou','Ficou no destino']],s.estado)):''}
+    ${fld('Notas',`<textarea name="notas" id="f-snotas">${esc(s.notas||'')}</textarea>`)}`,
+  async fd=>{const oque=val(fd,'oque');if(!oque){toast('Indique o que saiu.');return false}
+    const estado=e?(val(fd,'estado')||'Fora'):'Fora';
+    const doc={id:s.id||uid(),oque,qtd:val(fd,'qtd'),destino:val(fd,'destino')||'Outro',obra:val(fd,'obra'),onde:val(fd,'onde'),pessoa:val(fd,'pessoa'),dataSaida:val(fd,'dataSaida')||today(),volta:fd.get('volta')==='on',dataRegresso:val(fd,'dataRegresso'),estado,dataFim:estado==='Fora'?'':(s.estado===estado&&s.dataFim?s.dataFim:today()),notas:val(fd,'notas')};
+    const ok=await put('saidas',doc);if(ok)toast(e?'Saída guardada':'Saída registada');return ok},
+  e?async()=>{const ok=await del('saidas',s.id);if(ok)toast('Saída apagada');return ok}:null);
+}
+
+function formHistorico(o){
+  const rowH=x=>`<div class="hist-row" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center"><select aria-label="Fase">${opts(FASES,x.fase)}</select><input type="date" aria-label="Dia em que entrou nesta fase" value="${esc(x.data)}"><button type="button" class="btn btn-ghost" data-act="hist-del" aria-label="Remover">${ic('x')}</button></div>`;
+  const nxt=FASES[Math.min(FASES.length-1,FASES.indexOf(o.fase)+1)];
+  openSheet('Datas das fases',`<p class="hint" style="margin:0">Dia em que <b>${esc(o.nome)}</b> entrou em cada fase. Corrija se a fase não foi avançada no dia certo.</p>
+    <div id="hist-rows" class="form" style="gap:8px">${hist(o).map(rowH).join('')}</div>
+    <button type="button" class="btn btn-sm" data-act="hist-add" style="align-self:flex-start">${ic('plus')}Adicionar fase</button>
+    <template id="hist-tpl">${rowH({fase:nxt,data:today()})}</template>`,
+  async(fd,f)=>{const rows=[...f.querySelectorAll('.hist-row')].map(r=>({fase:r.querySelector('select').value,data:r.querySelector('input').value})).filter(x=>x.data).sort((a,b)=>a.data.localeCompare(b.data));
+    if(!rows.length){toast('Deixe pelo menos uma fase com data.');return false}
+    const ok=await put('obras',{...o,historico:rows,fase:rows[rows.length-1].fase,inicio:rows[0].data});if(ok)toast('Datas corrigidas');return ok});
 }
 function remember(b){try{localStorage.setItem('ofc-last',JSON.stringify({obra:b.obra,fase:b.fase}))}catch(e){}}
 function lastHoras(k){try{const v=JSON.parse(localStorage.getItem('ofc-last')||'{}')[k];if(k==='obra'&&v&&!S.obras.some(o=>o.id===v&&o.fase!=='Concluída'))return null;return v}catch(e){return null}}
@@ -759,6 +887,12 @@ document.addEventListener('click',async ev=>{
     case 'edit-lac':return formLac(S.lacagem.find(x=>x.id===d.id));
     case 'new-pessoa':return formPessoa();
     case 'edit-pessoa':return formPessoa(I.P.get(d.id));
+    case 'new-saida':return formSaida(null,{obra:d.obra});
+    case 'edit-saida':return formSaida(S.saidas.find(s=>s.id===d.id));
+    case 'sai-volta':case 'sai-ficou':{const s=S.saidas.find(x=>x.id===d.id);if(!s)return;const est=a==='sai-volta'?'Voltou':'Ficou';if(await put('saidas',{...s,estado:est,dataFim:today()}))toast(`${s.oque}: ${est==='Voltou'?'voltou à oficina':'ficou no destino'}`);return}
+    case 'edit-hist':return formHistorico(I.O.get(d.id));
+    case 'hist-add':document.getElementById('hist-rows').insertAdjacentHTML('beforeend',document.getElementById('hist-tpl').innerHTML);return;
+    case 'hist-del':el.closest('.hist-row').remove();return;
     case 'set':UI[d.k]=d.v;render();return;
     case 'fase-filter':UI.obraFase=d.fase;UI.obraF=d.fase==='Concluída'?'todas':'curso';return;
     case 'hfilter':UI.hObra=d.obra;UI.hPessoa='';return;
@@ -767,13 +901,20 @@ document.addEventListener('click',async ev=>{
     case 'export':return exportCSV();
     case 'quick-h':document.getElementById('f-horas').value=d.v;return;
     case 'all-people':{const bs=[...document.querySelectorAll('#pick-p input')];const all=bs.every(b=>b.checked);bs.forEach(b=>b.checked=!all);return}
-    case 'set-fase':{const o=I.O.get(d.id);if(!o||o.fase===d.fase)return;if(await put('obras',{...o,fase:d.fase}))toast(`${o.nome}: ${d.fase}`);return}
+    case 'set-fase':{const o=I.O.get(d.id);if(!o||o.fase===d.fase)return;if(await put('obras',withFase(o,d.fase)))toast(`${o.nome}: ${d.fase} desde hoje`);return}
     case 'toggle-tarefa':{const x=S.tarefas.find(t=>t.id===d.id);if(!x)return;const done=x.estado==='Concluída';await put('tarefas',{...x,estado:done?'Pendente':'Concluída',concluida:done?'':today()});return}
     case 'lac-next':{const l=S.lacagem.find(x=>x.id===d.id);if(!l)return;const nx=l.estado==='Na lacagem'?{estado:'Recebido',dataChegada:today()}:{estado:'Na lacagem',dataSaida:l.dataSaida||today()};if(await put('lacagem',{...l,...nx}))toast(`${l.material}: ${nx.estado}`);return}
   }
 });
-document.addEventListener('input',ev=>{const k=ev.target.dataset&&ev.target.dataset.k;if(k&&ev.target.type==='search'){UI[k]=ev.target.value;render()}});
-document.addEventListener('change',ev=>{const k=ev.target.dataset&&ev.target.dataset.k;if(k&&ev.target.tagName==='SELECT'){UI[k]=ev.target.value;UI.hLimit=120;render()}});
+document.addEventListener('input',ev=>{const ds=ev.target.dataset||{};if(ds.draft)UI.drafts[ds.draft]=ev.target.value;const k=ds.k;if(k&&ev.target.type==='search'){UI[k]=ev.target.value;render()}});
+document.addEventListener('submit',async ev=>{const f=ev.target;if(!f.dataset||!f.dataset.quick)return;ev.preventDefault();
+  const inp=f.querySelector('input[type=text]'),titulo=inp.value.trim();if(!titulo){inp.focus();return}
+  const sel=f.querySelector('select'),obra=sel?sel.value:(f.dataset.obra||''),k=inp.dataset.draft;
+  UI.drafts[k]='';inp.value='';
+  const ok=await put('tarefas',{id:uid(),titulo,obra,prazo:'',responsavel:'',estado:'Pendente',notas:'',criada:today()});
+  const cur=document.getElementById(inp.id)||inp;
+  if(ok){toast(obra?`Anotado em ${idx().O.get(obra)?.nome||'obra'}`:'Anotado');cur.focus()}else{UI.drafts[k]=titulo;cur.value=titulo}});
+document.addEventListener('change',ev=>{const ds=ev.target.dataset||{};if(ds.draft&&ev.target.tagName==='SELECT'){UI.drafts[ds.draft]=ev.target.value;return}const k=ds.k;if(k&&ev.target.tagName==='SELECT'){UI[k]=ev.target.value;UI.hLimit=120;render()}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&sheetEl.innerHTML)closeSheet()});
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 
